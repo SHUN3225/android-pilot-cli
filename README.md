@@ -14,9 +14,12 @@ Cursor / Codex) is the brain; android-pilot is the hands.
 Most phone-automation scripts hardcode `tap 540 1900`. They break the instant the
 resolution, density, or layout changes — and a single reboot can reset a display
 override from 1080p to 1440p and move *every* button. android-pilot never hardcodes:
-every action reads the **live UI tree** from `uiautomator dump`, parses it with a real
-XML parser, and resolves the target's current bounds before tapping. Scripts keep
-working across reboots, devices, and minor UI updates.
+every selector-based action (`--text`, `--desc`, `--id`, `--cls`) reads the **live UI
+tree** from `uiautomator dump`, parses it with a real XML parser, and resolves the
+target's current bounds before tapping — so scripts keep working across reboots, devices,
+and minor UI updates. Raw `tap --xy X Y` is an explicit opt-in fallback for canvases,
+WebViews and games; it sends the coordinates you give (off-screen points are refused)
+and carries no such layout-resilience guarantee.
 
 ## Features
 
@@ -43,6 +46,53 @@ python android_pilot.py keyboard on
 
 Enable **USB debugging** on the device and authorize the computer
 (`adb devices` must show `device`).
+
+## Security & Safety Notice
+
+Read this before you install ADBKeyboard or authorize a computer for USB debugging.
+The tool is designed for automation and QA against a device you control — it is not a
+hardened production tool, and it can be pointed at any screen the device shows.
+
+- **Use a dedicated test/development device, not a daily phone.** For Unicode typing
+  the tool switches the device's default keyboard to ADBKeyboard, an IME that handles
+  everything typed on the device while it is active. An authorized USB-debugging host
+  also has powerful access to the phone (UI tree, taps, keystrokes, screenshots). Run
+  this on a test device and a host computer you trust, and turn both off when done
+  (see the cleanup steps below).
+- **Unicode typing travels as an Android broadcast.** For Korean, emoji and other
+  non-ASCII text, `type` sends each chunk as
+  `adb shell am broadcast -a ADB_INPUT_B64 --es msg <base64>`. On Android any app with
+  a matching broadcast receiver may be able to observe that broadcast; base64 is
+  transport encoding, not encryption. The `--ascii` path uses
+  `adb shell input text` instead and is likewise visible to the device's input system.
+- **Never type secrets.** No passwords, PINs, pattern locks, one-time codes, card
+  numbers, or bank/payment details. The CLI has no secret detection or masking and
+  cannot protect what you type on the device, and `--verify` cannot read password
+  fields (the UI tree returns masked text). The Safety rules in `SKILL.md` require
+  stopping and handing the phone back when a task reaches such a screen. If a test
+  account is needed, give it a throwaway credential.
+- **ADBKeyboard is a third-party APK.** Install `ADBKeyboard.apk` only from its
+  upstream project, https://github.com/senzhk/ADBKeyBoard (MIT). Review or build the
+  APK from source and verify its hash before installing. This CLI does not download
+  anything; `keyboard install` just runs `adb install -r <the file you pass>`.
+- **Restore the original keyboard afterwards.** `keyboard off` is the restore command:
+  it sends `adb shell ime reset` and prints `IME reset to device default`.
+
+  ```bash
+  python scripts/android_pilot.py keyboard off   # -> "IME reset to device default"
+  # equivalent raw adb:      adb shell ime reset
+  # check the current IME:   adb shell settings get secure default_input_method
+  ```
+
+  If the device had a specific third-party keyboard as its default that `ime reset`
+  does not pick back up, choose it in Android Settings → System → Languages & input →
+  On-screen keyboard, or set it by IME id yourself, e.g.
+  `adb shell ime set <ime-id>` (the CLI uses the same `ime enable` / `ime set` commands
+  with `com.android.adbkeyboard/.AdbIME` to switch ADBKeyboard on). To see the
+  installed keyboards, use Android Settings → System → Languages & input.
+- **Turn debugging back off after testing.** In Developer options, revoke USB
+  debugging authorizations or disable USB debugging; uninstall ADBKeyboard from
+  Android Settings → Apps if you no longer need it.
 
 ## Example
 

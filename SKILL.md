@@ -1,7 +1,7 @@
 ---
 name: android-pilot
-description: "Stop hardcoding tap coordinates. Drives a real Android phone from your AI agent over plain adb — one Python file, standard library only, no root, no Shizuku, no MCP server, no account. Every tap resolves the element's live bounds from a fresh uiautomator dump, so scripts survive reboots, resolution changes and small layout shifts. Finds and taps by text, content-desc, resource-id or class; types Korean, emoji and other Unicode via ADBKeyboard with --verify read-back; waits for text; saves verified PNG screenshots. 35 device-free unit tests. Use when the user wants to automate or test an Android device: send a message in an app, fill a form, walk through a flow and report where it breaks, read what is on the phone screen, or capture QA evidence."
-version: 1.0.0
+description: "Stop hardcoding tap coordinates. Drives a real Android phone from your AI agent over plain adb — one Python file, standard library only, no root, no Shizuku, no MCP server, no account. Every selector-based tap resolves the element's live bounds from a fresh uiautomator dump (raw --xy is an opt-in fallback), so scripts survive reboots, resolution changes and small layout shifts. Finds and taps by text, content-desc, resource-id or class; types Korean, emoji and other Unicode via ADBKeyboard with --verify read-back; waits for text; saves verified PNG screenshots. 35 device-free unit tests. Use when the user wants to automate or test an Android device: send a message in an app, fill a form, walk through a flow and report where it breaks, read what is on the phone screen, or capture QA evidence."
+version: 1.0.1
 license: MIT-0
 metadata:
   openclaw:
@@ -68,8 +68,13 @@ Not for iOS, and not for build or deploy work — those belong to the agent's ow
    ```
 
    This switches the phone's default keyboard to ADBKeyboard. When you are done with
-   Unicode input, `keyboard off` restores the user's own keyboard — do that if the
-   device is the person's daily phone.
+   Unicode input, `keyboard off` (which runs `adb shell ime reset`) restores the
+   device's default keyboard — do that if the device is the person's daily phone.
+   Prefer a **dedicated test device**: while ADBKeyboard is active it handles everything
+   typed on the device, and `type` sends Unicode text through an Android broadcast
+   (`am broadcast -a ADB_INPUT_B64 --es msg <base64>`, encoding only — not encryption)
+   that other apps on the device may be able to observe. Never type passwords or other
+   secrets (see Safety rules).
 
 The CLI is `scripts/android_pilot.py`; run every command from the package root.
 
@@ -85,6 +90,24 @@ The CLI is `scripts/android_pilot.py`; run every command from the package root.
 | Unicode typing (optional) | `python scripts/android_pilot.py keyboard on` | `ADBKeyboard enabled + set as default IME` |
 
 No root, no Shizuku, no emulator requirement, no cloud, no account, no telemetry.
+
+## Tool scope & required permissions
+
+What this skill runs and touches — and nothing else. Requested tool scope: **shell
+access to the `adb` CLI only**.
+
+| Capability | Scope |
+| --- | --- |
+| Shell | Runs the `adb` binary through Python's `subprocess.run` with an explicit argument list (`shell=False`; no shell string, no interpolation). No other executable, no `pip install`, no scripts downloaded at run time. |
+| Network | None. No HTTP or socket code, no downloads, no telemetry, no accounts, no cloud calls; the skill never enables wireless debugging on its own (`adb pair` / `adb connect` is something you do yourself). |
+| Device | One locally attached Android device over USB debugging (or one you paired yourself), one action at a time. No root, no Shizuku, no emulator requirement. |
+| Filesystem | Reads the `ADBKeyboard.apk` path you pass to `keyboard install`; writes a screenshot only to the path given to `screenshot` (plus a `.part` temp file beside it). |
+| Environment | `ANDROID_SERIAL` (default device serial), `ANDROID_PILOT_ADB` (path to the adb binary), `ANDROID_PILOT_IME` (IME component id, default `com.android.adbkeyboard/.AdbIME`), and `ANDROID_HOME` / `ANDROID_SDK_ROOT` / `PATH` to locate `adb`. |
+| Device settings | Only the IME: `keyboard on` enables and selects ADBKeyboard (`adb shell ime enable` / `ime set`); `keyboard off` resets the default IME (`adb shell ime reset`). No other system setting is edited. |
+
+Not included: network access, telemetry, credential access, reading other local files,
+silent app installs (the only `adb install` is `keyboard install <the APK you pass>`),
+and any command other than `adb`.
 
 ## Command reference
 
@@ -208,9 +231,17 @@ them from memory.
 
 ## Safety rules
 
+- **Use a dedicated test device when you can.** `keyboard on` replaces the phone's
+  default IME, which then sees everything typed on the device, and `type` sends Unicode
+  text via an Android broadcast (`am broadcast -a ADB_INPUT_B64 --es msg <base64>`)
+  that other apps on the device may be able to observe — base64 is not encryption.
+  An authorized USB-debugging host also has broad access to the phone. Finish with
+  `keyboard off` (restores the original keyboard via `adb shell ime reset`), and when
+  testing is over revoke USB debugging authorizations or disable USB debugging.
 - **Never type secrets.** No passwords, PINs, pattern locks, card numbers, bank or
-  payment screens, or one-time codes. If a task reaches one, stop and hand the phone
-  back to the person.
+  payment screens, or one-time codes. The CLI does not detect or mask secrets, so this
+  is a rule the agent has to follow: if a task reaches one of those screens, stop and
+  hand the phone back to the person.
 - **Ask before anything destructive.** Uninstall, clear app data, revoke permissions,
   delete files, reboot or change system settings: describe the exact effect and wait
   for a yes. This CLI has no uninstall, clear-data or reboot command, so reaching for
@@ -244,6 +275,11 @@ them from memory.
 ## Limits (read these before selling the result)
 
 - **Android only.** iOS is out of scope.
+- **`tap --xy` is an opt-in fallback.** Selector-based taps (`--text`, `--desc`, `--id`,
+  `--cls`) resolve fresh bounds from a `uiautomator` dump. Raw `tap --xy X Y` sends the
+  coordinates you give directly (off-screen points are refused) and skips the dump, so
+  it does not survive layout changes — use it only for canvas, WebView or game screens
+  that expose no nodes.
 - **Sees only what uiautomator exposes.** Jetpack Compose, WebView, games and
   `FLAG_SECURE` screens can report few or no nodes; those need `tap --xy` plus a
   screenshot.

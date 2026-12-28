@@ -187,6 +187,22 @@ class DeviceLine(unittest.TestCase):
         self.assertIsNone(ap._DEVICE_LINE.match("List of devices attached"))
 
 
+class ImeValidation(unittest.TestCase):
+    def test_rejects_shell_metacharacters_before_any_adb_call(self):
+        d = fake_device()
+        with mock.patch.object(ap, "ADB_IME", "com.x/.Ime; rm -rf /sdcard"), \
+                mock.patch.object(d, "_run") as run:
+            with self.assertRaises(ap.AdbError):
+                d.ime_set()
+            run.assert_not_called()
+
+    def test_accepts_plain_component(self):
+        d = fake_device()
+        with mock.patch.object(ap, "ADB_IME", "com.android.adbkeyboard/.AdbIME"), \
+                mock.patch.object(d, "_run", return_value=cp(out=b"package:com.android.adbkeyboard\n")):
+            self.assertTrue(d.ime_installed())
+
+
 class CliParsing(unittest.TestCase):
     def _serial(self, argv):
         return ap.resolve_serial(ap.build_parser().parse_args(argv))

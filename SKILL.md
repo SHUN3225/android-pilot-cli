@@ -1,7 +1,7 @@
 ---
 name: android-pilot
 description: "Stop hardcoding tap coordinates. Drives a real Android phone from your AI agent over plain adb — one Python file, standard library only, no root, no Shizuku, no MCP server, no account. Every selector-based tap resolves the element's live bounds from a fresh uiautomator dump (raw --xy is an opt-in fallback), so scripts survive reboots, resolution changes and small layout shifts. Finds and taps by text, content-desc, resource-id or class; types Korean, emoji and other Unicode via ADBKeyboard with --verify read-back; waits for text; saves verified PNG screenshots. 37 device-free unit tests. Use when the user wants to automate or test an Android device: send a message in an app, fill a form, walk through a flow and report where it breaks, read what is on the phone screen, or capture QA evidence."
-version: 1.0.2
+version: 1.0.3
 license: MIT-0
 metadata:
   openclaw:

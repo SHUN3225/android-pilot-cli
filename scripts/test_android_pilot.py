@@ -172,7 +172,7 @@ class PackageValidation(unittest.TestCase):
         self.assertTrue(ap._PKG_RE.fullmatch("com.pickle.client"))
 
     def test_rejects_injection(self):
-        for bad in ("x;reboot", "$(rm -rf)", "a b", "../x"):
+        for bad in ("x;reboot", "$(id)", "a b", "../x"):
             self.assertIsNone(ap._PKG_RE.fullmatch(bad))
 
 
@@ -190,7 +190,7 @@ class DeviceLine(unittest.TestCase):
 class ImeValidation(unittest.TestCase):
     def test_rejects_shell_metacharacters_before_any_adb_call(self):
         d = fake_device()
-        with mock.patch.object(ap, "ADB_IME", "com.x/.Ime; rm -rf /sdcard"), \
+        with mock.patch.object(ap, "ADB_IME", "com.x/.Ime; id"), \
                 mock.patch.object(d, "_run") as run:
             with self.assertRaises(ap.AdbError):
                 d.ime_set()

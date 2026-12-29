@@ -611,7 +611,7 @@ def build_parser() -> argparse.ArgumentParser:
         description="Drive any Android app via adb (dynamic locators).")
     p.add_argument("--serial", dest="serial_pre", default=None,
                    help="target this device serial (adb devices)")
-    p.add_argument("--version", action="version", version="android-pilot 1.0.2")
+    p.add_argument("--version", action="version", version="android-pilot 1.0.3")
     sub = p.add_subparsers(dest="cmd", required=True)
 
     sub.add_parser("devices", parents=[common]).set_defaults(fn=cmd_devices)
